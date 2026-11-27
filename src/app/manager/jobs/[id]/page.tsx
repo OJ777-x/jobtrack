@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { requireOrgContext } from "@/lib/org-context";
 import { createClient } from "@/lib/supabase/server";
 import { getJobType, jobTypeLabel, stageLabel } from "@/lib/job-helpers";
+import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
 import {
   updateJobDetails,
   updateCustomFields,
@@ -13,6 +14,9 @@ import {
   getPhotoUrl,
   addPart,
   markPartReceived,
+  deleteJob,
+  deleteNote,
+  deletePhoto,
 } from "../actions";
 
 type TimelineEvent = {
@@ -99,9 +103,16 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
         </Link>
         <div className="mt-1 flex items-center justify-between">
           <h1 className="text-xl font-semibold text-slate-900">{job.reference_number}</h1>
-          <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
-            {stageLabel(config, job.job_type, job.stage)}
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-blue-700">
+              {stageLabel(config, job.job_type, job.stage)}
+            </span>
+            <ConfirmDeleteButton
+              onDelete={deleteJob.bind(null, id)}
+              label={`Delete ${labels.job.toLowerCase()}`}
+              confirmMessage={`Delete ${job.reference_number}? This also deletes its tasks, notes, photos, stage history and parts-awaited records. This can't be undone.`}
+            />
+          </div>
         </div>
         <p className="text-sm text-slate-500">
           {jobTypeLabel(config, job.job_type)} ·{" "}
@@ -369,7 +380,15 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
         <ul className="mt-4 space-y-3">
           {notes?.map((n) => (
             <li key={n.id} className="rounded-md border border-slate-100 p-3 text-sm">
-              <p className="text-slate-700">{n.body}</p>
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-slate-700">{n.body}</p>
+                <ConfirmDeleteButton
+                  onDelete={deleteNote.bind(null, id, n.id)}
+                  label="Delete"
+                  confirmMessage="Delete this note? This can't be undone."
+                  className="flex-shrink-0 text-xs font-medium text-red-600 hover:underline"
+                />
+              </div>
               <p className="mt-1 text-xs text-slate-400">
                 {(n.profiles as unknown as { display_name: string } | null)?.display_name ?? "Unknown"} ·{" "}
                 {new Date(n.created_at).toLocaleString("en-GB")}
@@ -393,32 +412,39 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
           <p className="mt-3 text-sm text-slate-500">No photos or documents yet.</p>
         ) : (
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {photosWithUrls.map((p) =>
-              p.url ? (
-                p.kind === "photo" ? (
-                  <a key={p.id} href={p.url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-lg border border-slate-200">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- signed URL changes per request, not worth next/image's remote-pattern setup for a demo */}
-                    <img src={p.url} alt={p.file_name} className="h-28 w-full object-cover" />
-                  </a>
+            {photosWithUrls.map((p) => (
+              <div key={p.id} className="space-y-1">
+                {p.url ? (
+                  p.kind === "photo" ? (
+                    <a href={p.url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-lg border border-slate-200">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- signed URL changes per request, not worth next/image's remote-pattern setup for a demo */}
+                      <img src={p.url} alt={p.file_name} className="h-28 w-full object-cover" />
+                    </a>
+                  ) : (
+                    <a
+                      href={p.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex h-28 items-center justify-center rounded-lg border border-slate-200 p-2 text-center text-xs text-blue-700 hover:underline"
+                    >
+                      {p.file_name}
+                    </a>
+                  )
                 ) : (
-                  <a
-                    key={p.id}
-                    href={p.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex h-28 items-center justify-center rounded-lg border border-slate-200 p-2 text-center text-xs text-blue-700 hover:underline"
-                  >
+                  <div className="flex h-28 items-center justify-center rounded-lg border border-dashed border-slate-300 p-2 text-center text-xs text-slate-400">
                     {p.file_name}
-                  </a>
-                )
-              ) : (
-                <div key={p.id} className="flex h-28 items-center justify-center rounded-lg border border-dashed border-slate-300 p-2 text-center text-xs text-slate-400">
-                  {p.file_name}
-                  <br />
-                  (storage not set up yet)
-                </div>
-              )
-            )}
+                    <br />
+                    (storage not set up yet)
+                  </div>
+                )}
+                <ConfirmDeleteButton
+                  onDelete={deletePhoto.bind(null, id, p.id)}
+                  label="Delete"
+                  confirmMessage={`Delete "${p.file_name}"? This can't be undone.`}
+                  className="w-full text-center text-xs font-medium text-red-600 hover:underline"
+                />
+              </div>
+            ))}
           </div>
         )}
       </section>

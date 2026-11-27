@@ -13,20 +13,33 @@ const PRIORITY_STYLES: Record<string, string> = {
 export default async function JobsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ type?: string; stage?: string }>;
+  searchParams: Promise<{ q?: string; type?: string; stage?: string }>;
 }) {
   const ctx = await requireOrgContext(["manager"]);
   const { labels, config } = { labels: ctx.template.config.labels, config: ctx.template.config };
-  const { type, stage } = await searchParams;
+  const { q, type, stage } = await searchParams;
   const supabase = await createClient();
 
   let query = supabase
     .from("jobs")
-    .select("id, reference_number, job_type, stage, due_date, priority, customers(name), profiles(display_name)")
+    .select("id, reference_number, job_type, stage, due_date, priority, customer_id, customers(name), profiles(display_name)")
     .eq("org_id", ctx.organisation.id);
 
   if (type) query = query.eq("job_type", type);
   if (stage) query = query.eq("stage", stage);
+
+  const search = q?.trim().replace(/[,()%]/g, "");
+  if (search) {
+    const { data: matchingCustomers } = await supabase
+      .from("customers")
+      .select("id")
+      .eq("org_id", ctx.organisation.id)
+      .ilike("name", `%${search}%`);
+    const customerIds = (matchingCustomers ?? []).map((c) => c.id);
+    const orParts = [`reference_number.ilike.%${search}%`];
+    if (customerIds.length > 0) orParts.push(`customer_id.in.(${customerIds.join(",")})`);
+    query = query.or(orParts.join(","));
+  }
 
   const { data: jobs } = await query.order("created_at", { ascending: false });
 
@@ -46,6 +59,15 @@ export default async function JobsPage({
       </div>
 
       <form className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4">
+        <div className="flex-1">
+          <label className="block text-xs font-medium text-slate-600">Search</label>
+          <input
+            name="q"
+            defaultValue={q ?? ""}
+            placeholder={`Search by reference or ${labels.customer.toLowerCase()}...`}
+            className="mt-1 w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+          />
+        </div>
         <div>
           <label className="block text-xs font-medium text-slate-600">{labels.job} type</label>
           <select name="type" defaultValue={type ?? ""} className="mt-1 rounded-md border border-slate-300 px-3 py-1.5 text-sm">
@@ -71,7 +93,7 @@ export default async function JobsPage({
         <button type="submit" className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-700">
           Filter
         </button>
-        {(type || stage) && (
+        {(q || type || stage) && (
           <Link href="/manager/jobs" className="text-xs text-slate-500 hover:underline">
             Clear filters
           </Link>
@@ -81,8 +103,9 @@ export default async function JobsPage({
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
         {!jobs || jobs.length === 0 ? (
           <p className="p-6 text-sm text-slate-500">
-            No {labels.jobs.toLowerCase()} match. Create an {labels.enquiry.toLowerCase()}, approve a{" "}
-            {labels.quote.toLowerCase()}, then convert it here.
+            {q || type || stage
+              ? `No ${labels.jobs.toLowerCase()} match.`
+              : `No ${labels.jobs.toLowerCase()} yet. Create an ${labels.enquiry.toLowerCase()}, approve a ${labels.quote.toLowerCase()}, then convert it here.`}
           </p>
         ) : (
           <table className="w-full text-sm">

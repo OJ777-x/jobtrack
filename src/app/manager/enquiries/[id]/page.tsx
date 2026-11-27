@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { requireOrgContext } from "@/lib/org-context";
 import { createClient } from "@/lib/supabase/server";
 import { getJobType, jobTypeLabel } from "@/lib/job-helpers";
-import { createQuote, updateQuoteStatus, convertEnquiryToJob } from "../actions";
+import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
+import { createQuote, updateQuoteStatus, convertEnquiryToJob, deleteEnquiry } from "../actions";
 
 export default async function EnquiryDetailPage({
   params,
@@ -48,15 +49,22 @@ export default async function EnquiryDetailPage({
 
   return (
     <main className="mx-auto max-w-2xl space-y-6 px-6 py-8">
-      <div>
-        <Link href="/manager/enquiries" className="text-sm text-blue-700 hover:underline">
-          ← {labels.enquiries}
-        </Link>
-        <h1 className="mt-1 text-xl font-semibold text-slate-900">
-          {jobTypeLabel(config, enquiry.job_type)} — {customerName}
-        </h1>
-        <p className="text-sm text-slate-500">Status: {enquiry.status}</p>
-        {enquiry.description && <p className="mt-2 text-sm text-slate-600">{enquiry.description}</p>}
+      <div className="flex items-start justify-between">
+        <div>
+          <Link href="/manager/enquiries" className="text-sm text-blue-700 hover:underline">
+            ← {labels.enquiries}
+          </Link>
+          <h1 className="mt-1 text-xl font-semibold text-slate-900">
+            {jobTypeLabel(config, enquiry.job_type)} — {customerName}
+          </h1>
+          <p className="text-sm text-slate-500">Status: {enquiry.status}</p>
+          {enquiry.description && <p className="mt-2 text-sm text-slate-600">{enquiry.description}</p>}
+        </div>
+        <ConfirmDeleteButton
+          onDelete={deleteEnquiry.bind(null, id)}
+          label={`Delete ${labels.enquiry.toLowerCase()}`}
+          confirmMessage={`Delete this ${labels.enquiry.toLowerCase()}? This also deletes its ${labels.quote.toLowerCase()}(s). This can't be undone.`}
+        />
       </div>
 
       {error && (

@@ -2,16 +2,27 @@ import Link from "next/link";
 import { requireOrgContext } from "@/lib/org-context";
 import { createClient } from "@/lib/supabase/server";
 
-export default async function CustomersPage() {
+export default async function CustomersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
   const ctx = await requireOrgContext(["manager"]);
   const { labels } = ctx.template.config;
+  const { q } = await searchParams;
   const supabase = await createClient();
 
-  const { data: customers } = await supabase
+  let query = supabase
     .from("customers")
     .select("id, name, email, phone")
-    .eq("org_id", ctx.organisation.id)
-    .order("name");
+    .eq("org_id", ctx.organisation.id);
+
+  const search = q?.trim().replace(/[,()%]/g, "");
+  if (search) {
+    query = query.or(`name.ilike.%${search}%,email.ilike.%${search}%,phone.ilike.%${search}%`);
+  }
+
+  const { data: customers } = await query.order("name");
 
   return (
     <main className="mx-auto max-w-4xl space-y-6 px-6 py-8">
@@ -25,10 +36,32 @@ export default async function CustomersPage() {
         </Link>
       </div>
 
+      <form className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4">
+        <div className="flex-1">
+          <label className="block text-xs font-medium text-slate-600">Search</label>
+          <input
+            name="q"
+            defaultValue={q ?? ""}
+            placeholder={`Search by name, email or phone...`}
+            className="mt-1 w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm"
+          />
+        </div>
+        <button type="submit" className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-700">
+          Search
+        </button>
+        {q && (
+          <Link href="/manager/customers" className="text-xs text-slate-500 hover:underline">
+            Clear search
+          </Link>
+        )}
+      </form>
+
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
         {!customers || customers.length === 0 ? (
           <p className="p-6 text-sm text-slate-500">
-            No {labels.customers.toLowerCase()} yet. Add your first one to get started.
+            {q
+              ? `No ${labels.customers.toLowerCase()} match "${q}".`
+              : `No ${labels.customers.toLowerCase()} yet. Add your first one to get started.`}
           </p>
         ) : (
           <table className="w-full text-sm">

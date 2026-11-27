@@ -166,3 +166,14 @@ export async function convertEnquiryToJob(enquiryId: string, formData: FormData)
   revalidatePath("/manager/jobs");
   redirect(`/manager/jobs/${job.id}`);
 }
+
+// Deleting an enquiry cascades to its quotes. Any job that already points at
+// one of those quotes just loses that reference (quote_id is set to null) —
+// the job itself is untouched.
+export async function deleteEnquiry(enquiryId: string) {
+  await requireOrgContext(["manager"]);
+  const supabase = await createClient();
+  await supabase.from("enquiries").delete().eq("id", enquiryId);
+  revalidatePath("/manager/enquiries");
+  redirect("/manager/enquiries");
+}

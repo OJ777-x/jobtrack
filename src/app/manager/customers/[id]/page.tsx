@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { requireOrgContext } from "@/lib/org-context";
 import { createClient } from "@/lib/supabase/server";
 import { jobTypeLabel, stageLabel } from "@/lib/job-helpers";
-import { addContact, addSite } from "../actions";
+import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
+import { addContact, addSite, updateContact, deleteContact, updateSite, deleteSite, deleteCustomer } from "../actions";
 
 export default async function CustomerDetailPage({
   params,
@@ -36,15 +37,22 @@ export default async function CustomerDetailPage({
 
   return (
     <main className="mx-auto max-w-4xl space-y-6 px-6 py-8">
-      <div>
-        <Link href="/manager/customers" className="text-sm text-blue-700 hover:underline">
-          ← {labels.customers}
-        </Link>
-        <h1 className="mt-1 text-xl font-semibold text-slate-900">{customer.name}</h1>
-        <p className="text-sm text-slate-500">
-          {customer.email ?? "No email"} · {customer.phone ?? "No phone"}
-        </p>
-        {customer.notes && <p className="mt-2 text-sm text-slate-600">{customer.notes}</p>}
+      <div className="flex items-start justify-between">
+        <div>
+          <Link href="/manager/customers" className="text-sm text-blue-700 hover:underline">
+            ← {labels.customers}
+          </Link>
+          <h1 className="mt-1 text-xl font-semibold text-slate-900">{customer.name}</h1>
+          <p className="text-sm text-slate-500">
+            {customer.email ?? "No email"} · {customer.phone ?? "No phone"}
+          </p>
+          {customer.notes && <p className="mt-2 text-sm text-slate-600">{customer.notes}</p>}
+        </div>
+        <ConfirmDeleteButton
+          onDelete={deleteCustomer.bind(null, id)}
+          label={`Delete ${labels.customer.toLowerCase()}`}
+          confirmMessage={`Delete ${customer.name}? This also deletes all their sites, contacts, enquiries, quotes and ${labels.jobs.toLowerCase()}. This can't be undone.`}
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -53,11 +61,46 @@ export default async function CustomerDetailPage({
           <ul className="mt-3 space-y-2 text-sm text-slate-600">
             {sites && sites.length > 0 ? (
               sites.map((s) => (
-                <li key={s.id} className="rounded-md border border-slate-100 p-2">
-                  {s.address_line1}
-                  {s.address_line2 ? `, ${s.address_line2}` : ""}
-                  {s.city ? `, ${s.city}` : ""}
-                  {s.postcode ? `, ${s.postcode}` : ""}
+                <li key={s.id} className="rounded-md border border-slate-100">
+                  <details className="group">
+                    <summary className="flex cursor-pointer items-center justify-between gap-2 p-2">
+                      <span>
+                        {s.address_line1}
+                        {s.address_line2 ? `, ${s.address_line2}` : ""}
+                        {s.city ? `, ${s.city}` : ""}
+                        {s.postcode ? `, ${s.postcode}` : ""}
+                      </span>
+                      <span className="flex-shrink-0 text-xs text-blue-700 group-open:hidden">Edit</span>
+                    </summary>
+                    <div className="space-y-2 border-t border-slate-100 p-2">
+                      <form action={updateSite.bind(null, s.id, id)} className="space-y-2">
+                        <input
+                          name="address_line1"
+                          defaultValue={s.address_line1}
+                          placeholder="Address line 1"
+                          className="w-full rounded-md border border-slate-300 px-2 py-1 text-sm"
+                        />
+                        <input
+                          name="address_line2"
+                          defaultValue={s.address_line2 ?? ""}
+                          placeholder="Address line 2"
+                          className="w-full rounded-md border border-slate-300 px-2 py-1 text-sm"
+                        />
+                        <div className="grid grid-cols-2 gap-2">
+                          <input name="city" defaultValue={s.city ?? ""} placeholder="Town/City" className="rounded-md border border-slate-300 px-2 py-1 text-sm" />
+                          <input name="postcode" defaultValue={s.postcode ?? ""} placeholder="Postcode" className="rounded-md border border-slate-300 px-2 py-1 text-sm" />
+                        </div>
+                        <button type="submit" className="text-xs font-medium text-blue-700 hover:underline">
+                          Save
+                        </button>
+                      </form>
+                      <ConfirmDeleteButton
+                        onDelete={deleteSite.bind(null, s.id, id)}
+                        label={`Delete ${labels.site.toLowerCase()}`}
+                        confirmMessage={`Delete this ${labels.site.toLowerCase()}? This can't be undone.`}
+                      />
+                    </div>
+                  </details>
                 </li>
               ))
             ) : (
@@ -85,11 +128,36 @@ export default async function CustomerDetailPage({
           <ul className="mt-3 space-y-2 text-sm text-slate-600">
             {contacts && contacts.length > 0 ? (
               contacts.map((c) => (
-                <li key={c.id} className="rounded-md border border-slate-100 p-2">
-                  <span className="font-medium text-slate-800">{c.name}</span>
-                  {c.role_title ? ` — ${c.role_title}` : ""}
-                  {c.email ? ` · ${c.email}` : ""}
-                  {c.phone ? ` · ${c.phone}` : ""}
+                <li key={c.id} className="rounded-md border border-slate-100">
+                  <details className="group">
+                    <summary className="flex cursor-pointer items-center justify-between gap-2 p-2">
+                      <span>
+                        <span className="font-medium text-slate-800">{c.name}</span>
+                        {c.role_title ? ` — ${c.role_title}` : ""}
+                        {c.email ? ` · ${c.email}` : ""}
+                        {c.phone ? ` · ${c.phone}` : ""}
+                      </span>
+                      <span className="flex-shrink-0 text-xs text-blue-700 group-open:hidden">Edit</span>
+                    </summary>
+                    <div className="space-y-2 border-t border-slate-100 p-2">
+                      <form action={updateContact.bind(null, c.id, id)} className="space-y-2">
+                        <input name="name" defaultValue={c.name} placeholder="Contact name" className="w-full rounded-md border border-slate-300 px-2 py-1 text-sm" />
+                        <div className="grid grid-cols-2 gap-2">
+                          <input name="role_title" defaultValue={c.role_title ?? ""} placeholder="Role" className="rounded-md border border-slate-300 px-2 py-1 text-sm" />
+                          <input name="phone" defaultValue={c.phone ?? ""} placeholder="Phone" className="rounded-md border border-slate-300 px-2 py-1 text-sm" />
+                        </div>
+                        <input name="email" defaultValue={c.email ?? ""} placeholder="Email" className="w-full rounded-md border border-slate-300 px-2 py-1 text-sm" />
+                        <button type="submit" className="text-xs font-medium text-blue-700 hover:underline">
+                          Save
+                        </button>
+                      </form>
+                      <ConfirmDeleteButton
+                        onDelete={deleteContact.bind(null, c.id, id)}
+                        label="Delete contact"
+                        confirmMessage="Delete this contact? This can't be undone."
+                      />
+                    </div>
+                  </details>
                 </li>
               ))
             ) : (

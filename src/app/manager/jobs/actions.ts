@@ -1,5 +1,6 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { requireOrgContext } from "@/lib/org-context";
 import { createClient } from "@/lib/supabase/server";
@@ -217,6 +218,43 @@ export async function getPhotoUrl(storagePath: string): Promise<string | null> {
   const { data, error } = await admin.storage.from("job-photos").createSignedUrl(storagePath, 60 * 10);
   if (error) return null;
   return data.signedUrl;
+}
+
+export async function deleteNote(jobId: string, noteId: string) {
+  await requireOrgContext(["manager", "worker"]);
+  const supabase = await createClient();
+  await supabase.from("job_notes").delete().eq("id", noteId);
+  revalidatePath(`/manager/jobs/${jobId}`);
+  revalidatePath(`/worker/jobs/${jobId}`);
+}
+
+export async function deletePhoto(jobId: string, photoId: string) {
+  await requireOrgContext(["manager", "worker"]);
+  const supabase = await createClient();
+
+  const { data: photo } = await supabase.from("job_photos").select("storage_path").eq("id", photoId).single();
+  if (photo) await supabase.storage.from("job-photos").remove([photo.storage_path]);
+
+  await supabase.from("job_photos").delete().eq("id", photoId);
+  revalidatePath(`/manager/jobs/${jobId}`);
+  revalidatePath(`/worker/jobs/${jobId}`);
+}
+
+// Deleting a job cascades (at the database level) to its tasks, notes,
+// stage history and parts-awaited rows. Photos live in Storage, outside the
+// database, so we remove those files first.
+export async function deleteJob(jobId: string) {
+  await requireOrgContext(["manager"]);
+  const supabase = await createClient();
+
+  const { data: photos } = await supabase.from("job_photos").select("storage_path").eq("job_id", jobId);
+  const paths = (photos ?? []).map((p) => p.storage_path);
+  if (paths.length > 0) await supabase.storage.from("job-photos").remove(paths);
+
+  await supabase.from("jobs").delete().eq("id", jobId);
+  revalidatePath("/manager/jobs");
+  revalidatePath("/manager/jobs/board");
+  redirect("/manager/jobs");
 }
 
 // A quick one-tap way for a worker to surface a problem: bumps priority to
