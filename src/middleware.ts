@@ -41,5 +41,9 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  // manifest.json and sw.js are public PWA assets served from /public — a
+  // browser fetches them with no session cookie, so without this exclusion
+  // the middleware redirected both to /login, silently breaking "Add to
+  // Home Screen" in production (caught 2026-12-04 by curling the live site).
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.json|sw.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp|json|js)$).*)"],
 };
