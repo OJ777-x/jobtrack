@@ -71,6 +71,15 @@ export type DemoScriptStep = {
   detail: string;
 };
 
+// Training certificates/licences specific to this trade (e.g. Gas Safe for
+// plumbing, Coded Welder for engineering). "Right to work" and "driving
+// licence" are universal categories the app adds for every organisation
+// regardless of template — they aren't industry-specific wording.
+export type CertificateTypeDef = {
+  key: string;
+  label: string;
+};
+
 export type TemplateConfig = {
   labels: TemplateLabels;
   branding: {
@@ -81,6 +90,7 @@ export type TemplateConfig = {
   aiTone: AiTone;
   demoData: DemoData;
   demoScript: DemoScriptStep[];
+  certificateTypes: CertificateTypeDef[];
 };
 
 export type IndustryTemplate = {

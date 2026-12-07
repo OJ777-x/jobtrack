@@ -161,5 +161,13 @@ export const engineeringTemplate: IndustryTemplate = {
           "Mention that every label, job type, stage and field you've just seen comes from one template file — the same app can be relabelled for plumbers, electricians, or estate agents with zero code changes. Offer to show /admin switching it live to the Plumbing & Heating demo if they want proof.",
       },
     ],
+    certificateTypes: [
+      { key: "first_aid", label: "First Aid at Work" },
+      { key: "manual_handling", label: "Manual Handling" },
+      { key: "forklift", label: "Forklift Truck Licence" },
+      { key: "overhead_crane", label: "Overhead Crane / Lifting Operations" },
+      { key: "coded_welder", label: "Coded Welder" },
+      { key: "18th_edition", label: "18th Edition (Electrical Wiring Regulations)" },
+    ],
   },
 };

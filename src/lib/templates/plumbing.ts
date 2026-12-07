@@ -204,5 +204,13 @@ export const plumbingTemplate: IndustryTemplate = {
           "Mention that every label, job type, stage and field you've just seen comes from one template file — the same app can be relabelled for engineering firms, electricians, or estate agents with zero code changes. Offer to show /admin switching it live to the Engineering demo if they want proof.",
       },
     ],
+    certificateTypes: [
+      { key: "gas_safe", label: "Gas Safe Registration" },
+      { key: "18th_edition", label: "18th Edition (Electrical Wiring Regulations)" },
+      { key: "first_aid", label: "First Aid at Work" },
+      { key: "manual_handling", label: "Manual Handling" },
+      { key: "working_at_height", label: "Working at Height" },
+      { key: "unvented_hot_water", label: "Unvented Hot Water Systems (G3)" },
+    ],
   },
 };

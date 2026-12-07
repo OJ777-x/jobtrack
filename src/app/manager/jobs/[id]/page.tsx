@@ -4,6 +4,8 @@ import { requireOrgContext } from "@/lib/org-context";
 import { createClient } from "@/lib/supabase/server";
 import { getJobType, jobTypeLabel, stageLabel } from "@/lib/job-helpers";
 import { ConfirmDeleteButton } from "@/components/ConfirmDeleteButton";
+import { certificateStatus, STATUS_LABEL } from "@/lib/compliance";
+import { setJobRequiredCertificates } from "../../compliance/actions";
 import {
   updateJobDetails,
   updateCustomFields,
@@ -65,6 +67,28 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
       supabase.from("parts_awaited").select("id, description, expected_date, received").eq("job_id", id).order("created_at"),
     ]);
 
+  const [{ data: certTypes }, { data: requiredCertTypes }] = await Promise.all([
+    supabase.from("certificate_types").select("id, label").eq("org_id", ctx.organisation.id),
+    supabase.from("job_required_certificate_types").select("certificate_type_id").eq("job_id", id),
+  ]);
+  const requiredIds = new Set((requiredCertTypes ?? []).map((r) => r.certificate_type_id));
+
+  let complianceWarnings: string[] = [];
+  if (job.owner_id && requiredIds.size > 0) {
+    const { data: ownerApproved } = await supabase
+      .from("certificates")
+      .select("certificate_type_id, expiry_date")
+      .eq("profile_id", job.owner_id)
+      .eq("status", "approved")
+      .in("certificate_type_id", Array.from(requiredIds));
+    complianceWarnings = Array.from(requiredIds).flatMap((typeId) => {
+      const certType = certTypes?.find((ct) => ct.id === typeId);
+      const approved = ownerApproved?.find((a) => a.certificate_type_id === typeId);
+      const status = approved ? certificateStatus(approved.expiry_date) : "red";
+      return status !== "green" ? [`${certType?.label ?? "A required certificate"} — ${STATUS_LABEL[status]}`] : [];
+    });
+  }
+
   const currentStageTasks = tasks?.filter((t) => t.stage === job.stage) ?? [];
 
   const photosWithUrls = await Promise.all(
@@ -125,6 +149,17 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
           )}
         </p>
       </div>
+
+      {complianceWarnings.length > 0 && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+          <p className="font-medium">⚠ The assigned {labels.worker.toLowerCase()} isn&apos;t fully compliant for this {labels.job.toLowerCase()}:</p>
+          <ul className="mt-1 list-disc pl-5">
+            {complianceWarnings.map((w, i) => (
+              <li key={i}>{w}</li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {/* Stage control */}
       <section className="rounded-xl border border-slate-200 bg-white p-6">
@@ -355,6 +390,35 @@ export default async function JobDetailPage({ params }: { params: Promise<{ id: 
             Add
           </button>
         </form>
+      </section>
+
+      {/* Required certificates */}
+      <section className="rounded-xl border border-slate-200 bg-white p-6">
+        <h2 className="text-sm font-semibold text-slate-900">Required certificates</h2>
+        <p className="mb-3 text-xs text-slate-500">
+          Tick anything the assigned {labels.worker.toLowerCase()} must hold to do this {labels.job.toLowerCase()} — set up in{" "}
+          <Link href="/manager/compliance" className="text-blue-700 hover:underline">
+            Compliance &amp; Safety
+          </Link>
+          .
+        </p>
+        {!certTypes || certTypes.length === 0 ? (
+          <p className="text-sm text-slate-500">No certificate types set up yet.</p>
+        ) : (
+          <form action={setJobRequiredCertificates.bind(null, id)} className="space-y-2">
+            <div className="flex flex-wrap gap-3">
+              {certTypes.map((ct) => (
+                <label key={ct.id} className="flex items-center gap-1.5 text-sm text-slate-700">
+                  <input type="checkbox" name="certificate_type_id" value={ct.id} defaultChecked={requiredIds.has(ct.id)} />
+                  {ct.label}
+                </label>
+              ))}
+            </div>
+            <button type="submit" className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-700">
+              Save requirements
+            </button>
+          </form>
+        )}
       </section>
 
       {/* Notes */}

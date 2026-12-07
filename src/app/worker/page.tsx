@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireOrgContext } from "@/lib/org-context";
 import { createClient } from "@/lib/supabase/server";
 import { isTerminalStage, getJobType, jobTypeLabel, stageLabel } from "@/lib/job-helpers";
+import { computePersonCertStatuses, overallFromStatusMap, STATUS_BADGE_CLASS, STATUS_DOT_CLASS, STATUS_LABEL } from "@/lib/compliance";
 
 const PRIORITY_STYLES: Record<string, string> = {
   low: "border-slate-200",
@@ -27,6 +28,12 @@ export default async function WorkerDashboard() {
     return jt && !isTerminalStage(jt, j.stage);
   });
 
+  const [{ data: certTypes }, { data: myCerts }] = await Promise.all([
+    supabase.from("certificate_types").select("id, category").eq("org_id", ctx.organisation.id),
+    supabase.from("certificates").select("certificate_type_id, status, expiry_date, created_at").eq("profile_id", ctx.profile.id),
+  ]);
+  const myOverallStatus = overallFromStatusMap(computePersonCertStatuses(certTypes ?? [], myCerts ?? []));
+
   return (
     <main className="mx-auto max-w-lg space-y-4 px-4 py-6">
       <div>
@@ -37,6 +44,17 @@ export default async function WorkerDashboard() {
           Your {labels.jobs.toLowerCase()} — {openJobs.length} open
         </p>
       </div>
+
+      <Link
+        href="/worker/compliance"
+        className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+      >
+        <span className="text-sm font-medium text-slate-800">My compliance</span>
+        <span className={`flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_BADGE_CLASS[myOverallStatus]}`}>
+          <span className={`h-2 w-2 rounded-full ${STATUS_DOT_CLASS[myOverallStatus]}`} />
+          {STATUS_LABEL[myOverallStatus]}
+        </span>
+      </Link>
 
       {openJobs.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
