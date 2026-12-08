@@ -15,13 +15,14 @@ export default async function ManagerLayout({ children }: { children: React.Reac
     { href: "/manager/calendar", label: "Schedule" },
     { href: "/manager/ai", label: "AI" },
     { href: "/manager/compliance", label: "Compliance" },
+    { href: "/manager/safety", label: "Safety" },
     { href: "/manager/settings", label: "Settings" },
   ];
 
   return (
     <div className="min-h-screen bg-slate-50">
       <AppHeader ctx={ctx} roleLabel={labels.manager} />
-      <nav className="flex gap-1 border-b border-slate-200 bg-white px-6">
+      <nav className="flex gap-1 border-b border-slate-200 bg-white px-6 print:hidden">
         {navItems.map((item) => (
           <Link
             key={item.href}

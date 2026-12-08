@@ -34,7 +34,7 @@ export default async function WorkerJobDetailPage({ params }: { params: Promise<
   const currentIndex = jobType ? jobType.stages.findIndex((s) => s.key === job.stage) : -1;
   const nextStage = jobType && currentIndex >= 0 ? jobType.stages[currentIndex + 1] : undefined;
 
-  const [{ data: tasks }, { data: notes }, { data: photos }] = await Promise.all([
+  const [{ data: tasks }, { data: notes }, { data: photos }, { data: checklistTemplates }, { data: completedChecklists }] = await Promise.all([
     supabase.from("job_tasks").select("id, title, is_done, stage").eq("job_id", id).eq("stage", job.stage).order("created_at"),
     supabase
       .from("job_notes")
@@ -43,6 +43,12 @@ export default async function WorkerJobDetailPage({ params }: { params: Promise<
       .order("created_at", { ascending: false })
       .limit(10),
     supabase.from("job_photos").select("id, file_name, kind, storage_path").eq("job_id", id).order("created_at", { ascending: false }),
+    supabase.from("checklist_templates").select("id, name").eq("org_id", ctx.organisation.id).eq("is_active", true).order("name"),
+    supabase
+      .from("checklist_submissions")
+      .select("id, submitted_at, checklist_templates(name)")
+      .eq("job_id", id)
+      .order("submitted_at", { ascending: false }),
   ]);
 
   const photosWithUrls = await Promise.all(
@@ -115,6 +121,39 @@ export default async function WorkerJobDetailPage({ params }: { params: Promise<
               </li>
             ))}
           </ul>
+        )}
+      </section>
+
+      <section className="rounded-xl border border-slate-200 bg-white p-4">
+        <h2 className="text-sm font-semibold text-slate-900">Safety checklists</h2>
+        {checklistTemplates?.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-500">No checklists set up yet.</p>
+        ) : (
+          <ul className="mt-2 space-y-2">
+            {checklistTemplates?.map((t) => (
+              <li key={t.id}>
+                <Link
+                  href={`/worker/jobs/${id}/checklist/${t.id}`}
+                  className="block rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-blue-700 hover:border-blue-300"
+                >
+                  Fill in: {t.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {completedChecklists && completedChecklists.length > 0 && (
+          <div className="mt-3 border-t border-slate-100 pt-3">
+            <p className="text-xs font-medium text-slate-500">Already completed on this job</p>
+            <ul className="mt-1 space-y-1">
+              {completedChecklists.map((c) => (
+                <li key={c.id} className="text-xs text-slate-500">
+                  {(c.checklist_templates as unknown as { name: string } | null)?.name ?? "—"} ·{" "}
+                  {new Date(c.submitted_at).toLocaleString("en-GB")}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </section>
 

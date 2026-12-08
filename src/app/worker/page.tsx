@@ -56,6 +56,14 @@ export default async function WorkerDashboard() {
         </span>
       </Link>
 
+      <Link
+        href="/worker/incidents"
+        className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+      >
+        <span className="text-sm font-medium text-slate-800">Report an incident or near miss</span>
+        <span className="text-xs font-medium text-blue-700">→</span>
+      </Link>
+
       {openJobs.length === 0 ? (
         <div className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">
           No {labels.jobs.toLowerCase()} assigned to you right now.
