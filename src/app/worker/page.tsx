@@ -57,6 +57,14 @@ export default async function WorkerDashboard() {
       </Link>
 
       <Link
+        href="/worker/fleet"
+        className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+      >
+        <span className="text-sm font-medium text-slate-800">My vehicles &amp; equipment</span>
+        <span className="text-xs font-medium text-blue-700">→</span>
+      </Link>
+
+      <Link
         href="/worker/incidents"
         className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
       >

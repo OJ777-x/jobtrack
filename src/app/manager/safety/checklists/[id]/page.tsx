@@ -13,7 +13,9 @@ export default async function ChecklistSubmissionPage({ params }: { params: Prom
 
   const { data: submission } = await supabase
     .from("checklist_submissions")
-    .select("id, template_id, submitted_at, checklist_templates(name, description), jobs(reference_number), profiles(display_name)")
+    .select(
+      "id, template_id, submitted_at, checklist_templates(name, description), jobs(reference_number), fleet_assets(name, registration_number), profiles(display_name)"
+    )
     .eq("org_id", ctx.organisation.id)
     .eq("id", id)
     .single();
@@ -22,6 +24,7 @@ export default async function ChecklistSubmissionPage({ params }: { params: Prom
 
   const template = submission.checklist_templates as unknown as { name: string; description: string | null } | null;
   const job = submission.jobs as unknown as { reference_number: string } | null;
+  const asset = submission.fleet_assets as unknown as { name: string; registration_number: string | null } | null;
   const submittedBy = submission.profiles as unknown as { display_name: string } | null;
 
   const [{ data: questions }, { data: answers }] = await Promise.all([
@@ -56,8 +59,8 @@ export default async function ChecklistSubmissionPage({ params }: { params: Prom
         <h1 className="text-lg font-semibold text-slate-900">{template?.name ?? "Checklist"}</h1>
         {template?.description && <p className="text-sm text-slate-500">{template.description}</p>}
         <p className="mt-2 text-sm text-slate-600">
-          {job?.reference_number ?? "—"} · Completed by {submittedBy?.display_name ?? "—"} on{" "}
-          {new Date(submission.submitted_at).toLocaleString("en-GB")}
+          {job?.reference_number ?? (asset ? `${asset.name}${asset.registration_number ? ` (${asset.registration_number})` : ""}` : "—")} ·
+          Completed by {submittedBy?.display_name ?? "—"} on {new Date(submission.submitted_at).toLocaleString("en-GB")}
         </p>
       </div>
 

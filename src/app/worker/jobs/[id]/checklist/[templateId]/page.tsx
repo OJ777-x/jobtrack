@@ -33,7 +33,7 @@ export default async function FillChecklistPage({ params }: { params: Promise<{ 
     .eq("template_id", templateId)
     .order("position");
 
-  const submitAction = submitChecklist.bind(null, templateId, id);
+  const submitAction = submitChecklist.bind(null, templateId, { jobId: id, assetId: null });
 
   return (
     <main className="mx-auto max-w-lg space-y-4 px-4 py-6">

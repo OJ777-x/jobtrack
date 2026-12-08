@@ -1,3 +1,5 @@
+import { certificateStatus, worstStatus, type ComplianceStatus } from "./compliance";
+
 export type QuestionType = "yes_no" | "text" | "photo" | "signature";
 
 export const QUESTION_TYPE_LABEL: Record<QuestionType, string> = {
@@ -44,3 +46,35 @@ export const REPORT_TYPE_BADGE_CLASS: Record<ReportType, string> = {
   near_miss: "bg-amber-100 text-amber-800",
   incident: "bg-red-100 text-red-700",
 };
+
+export type FleetAssetType = "vehicle" | "equipment";
+
+export type FleetAssetForStatus = {
+  asset_type: FleetAssetType;
+  mot_due: string | null;
+  service_due: string | null;
+  insurance_due: string | null;
+  tax_due: string | null;
+  inspection_due: string | null;
+};
+
+// Which due dates matter depends on the asset type — a drill has no MOT,
+// a van's PAT/inspection date is optional. Each date's own green/amber/red
+// is worked out with the exact same rule as a certificate's expiry
+// (see lib/compliance.ts's certificateStatus) — a blank date counts as
+// fine until someone sets it, same as a certificate with no expiry.
+export function fleetAssetDueDates(asset: FleetAssetForStatus): { label: string; date: string | null }[] {
+  if (asset.asset_type === "vehicle") {
+    return [
+      { label: "MOT", date: asset.mot_due },
+      { label: "Service", date: asset.service_due },
+      { label: "Insurance", date: asset.insurance_due },
+      { label: "Tax", date: asset.tax_due },
+    ];
+  }
+  return [{ label: "Inspection / PAT test", date: asset.inspection_due }];
+}
+
+export function fleetAssetStatus(asset: FleetAssetForStatus): ComplianceStatus {
+  return worstStatus(fleetAssetDueDates(asset).map((d) => certificateStatus(d.date)));
+}

@@ -106,10 +106,13 @@ export async function deleteTemplateQuestion(templateId: string, questionId: str
 }
 
 // ============================================================================
-// CHECKLIST SUBMISSIONS (manager or worker, against a job)
+// CHECKLIST SUBMISSIONS (manager or worker, against a job OR a vehicle/
+// equipment asset — exactly one of the two is ever set)
 // ============================================================================
 
-export async function submitChecklist(templateId: string, jobId: string, formData: FormData) {
+export type ChecklistTarget = { jobId: string | null; assetId: string | null };
+
+export async function submitChecklist(templateId: string, target: ChecklistTarget, formData: FormData) {
   const ctx = await requireOrgContext(["manager", "worker"]);
   const supabase = await createClient();
 
@@ -129,7 +132,13 @@ export async function submitChecklist(templateId: string, jobId: string, formDat
 
   const { data: submission, error: submissionError } = await supabase
     .from("checklist_submissions")
-    .insert({ org_id: ctx.organisation.id, template_id: templateId, job_id: jobId, submitted_by: ctx.profile.id })
+    .insert({
+      org_id: ctx.organisation.id,
+      template_id: templateId,
+      job_id: target.jobId,
+      asset_id: target.assetId,
+      submitted_by: ctx.profile.id,
+    })
     .select("id")
     .single();
 
@@ -210,7 +219,8 @@ export async function submitChecklist(templateId: string, jobId: string, formDat
           org_id: ctx.organisation.id,
           submission_id: submission.id,
           answer_id: a.id,
-          job_id: jobId,
+          job_id: target.jobId,
+          asset_id: target.assetId,
           description: `Failed: ${question?.question_text ?? "checklist item"}`,
           status: "open" as const,
         };
@@ -229,16 +239,26 @@ export async function submitChecklist(templateId: string, jobId: string, formDat
   );
 
   revalidatePath("/manager/safety");
-  revalidatePath(`/manager/jobs/${jobId}`);
-  revalidatePath(`/worker/jobs/${jobId}`);
-  redirect(`/worker/jobs/${jobId}`);
+  if (target.jobId) {
+    revalidatePath(`/manager/jobs/${target.jobId}`);
+    revalidatePath(`/worker/jobs/${target.jobId}`);
+    redirect(`/worker/jobs/${target.jobId}`);
+  } else {
+    revalidatePath(`/manager/fleet/${target.assetId}`);
+    revalidatePath(`/worker/fleet/${target.assetId}`);
+    redirect(`/worker/fleet/${target.assetId}`);
+  }
 }
 
-export async function resolveChecklistAction(actionId: string, jobId: string, formData: FormData) {
+// Looks up the action's own job/asset first rather than trusting a
+// client-passed id, so the right pages get revalidated either way.
+export async function resolveChecklistAction(actionId: string, formData: FormData) {
   const ctx = await requireOrgContext(["manager"]);
   const supabase = await createClient();
 
   const resolutionNote = String(formData.get("resolution_note") || "").trim() || null;
+
+  const { data: action } = await supabase.from("checklist_actions").select("job_id, asset_id").eq("id", actionId).single();
 
   await supabase
     .from("checklist_actions")
@@ -248,7 +268,8 @@ export async function resolveChecklistAction(actionId: string, jobId: string, fo
   await logSafetyAction(ctx.organisation.id, ctx.profile.id, "resolve_checklist_action", "Resolved a failed checklist item");
 
   revalidatePath("/manager/safety");
-  revalidatePath(`/manager/jobs/${jobId}`);
+  if (action?.job_id) revalidatePath(`/manager/jobs/${action.job_id}`);
+  if (action?.asset_id) revalidatePath(`/manager/fleet/${action.asset_id}`);
 }
 
 // ============================================================================

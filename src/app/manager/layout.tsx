@@ -16,6 +16,7 @@ export default async function ManagerLayout({ children }: { children: React.Reac
     { href: "/manager/ai", label: "AI" },
     { href: "/manager/compliance", label: "Compliance" },
     { href: "/manager/safety", label: "Safety" },
+    { href: "/manager/fleet", label: "Fleet" },
     { href: "/manager/settings", label: "Settings" },
   ];
 

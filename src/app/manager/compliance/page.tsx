@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireOrgContext } from "@/lib/org-context";
 import { createClient } from "@/lib/supabase/server";
 import { computePersonCertStatuses, overallFromStatusMap, STATUS_LABEL, STATUS_BADGE_CLASS, STATUS_DOT_CLASS } from "@/lib/compliance";
+import { fleetAssetStatus } from "@/lib/safety";
 import { addCertificateType, reviewCertificate, submitCertificate } from "./actions";
 
 export default async function CompliancePage() {
@@ -9,7 +10,7 @@ export default async function CompliancePage() {
   const { labels } = ctx.template.config;
   const supabase = await createClient();
 
-  const [{ data: staff }, { data: certTypes }, { data: allCerts }, { data: pendingCerts }] = await Promise.all([
+  const [{ data: staff }, { data: certTypes }, { data: allCerts }, { data: pendingCerts }, { data: fleetAssets }] = await Promise.all([
     supabase.from("profiles").select("id, display_name, role").eq("org_id", ctx.organisation.id).in("role", ["manager", "worker"]).order("display_name"),
     supabase.from("certificate_types").select("id, key, label, category").eq("org_id", ctx.organisation.id).order("category").order("label"),
     supabase
@@ -22,6 +23,12 @@ export default async function CompliancePage() {
       .eq("org_id", ctx.organisation.id)
       .eq("status", "pending")
       .order("created_at"),
+    supabase
+      .from("fleet_assets")
+      .select("id, asset_type, name, registration_number, is_active, mot_due, service_due, insurance_due, tax_due, inspection_due")
+      .eq("org_id", ctx.organisation.id)
+      .eq("is_active", true)
+      .order("name"),
   ]);
 
   const rows = (staff ?? []).map((person) => {
@@ -70,6 +77,40 @@ export default async function CompliancePage() {
               </div>
             </div>
           ))}
+        </div>
+      </section>
+
+      <section className="rounded-xl border border-slate-200 bg-white p-6">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-slate-900">Vehicles &amp; equipment</h2>
+          <Link href="/manager/fleet" className="text-xs font-medium text-blue-700 hover:underline">
+            Manage fleet →
+          </Link>
+        </div>
+        <div className="mt-3 space-y-2">
+          {fleetAssets?.length === 0 ? (
+            <p className="text-sm text-slate-400">No vehicles or equipment registered yet.</p>
+          ) : (
+            fleetAssets?.map((a) => {
+              const status = fleetAssetStatus(a);
+              return (
+                <Link
+                  key={a.id}
+                  href={`/manager/fleet/${a.id}`}
+                  className="flex items-center justify-between rounded-lg border border-slate-100 p-3 text-sm hover:border-slate-300"
+                >
+                  <span className="font-medium text-slate-800">
+                    {a.name}
+                    {a.registration_number && <span className="text-slate-400"> · {a.registration_number}</span>}
+                  </span>
+                  <span className={`flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ${STATUS_BADGE_CLASS[status]}`}>
+                    <span className={`h-2 w-2 rounded-full ${STATUS_DOT_CLASS[status]}`} />
+                    {STATUS_LABEL[status]}
+                  </span>
+                </Link>
+              );
+            })
+          )}
         </div>
       </section>
 

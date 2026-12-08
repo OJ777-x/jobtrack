@@ -28,13 +28,13 @@ export default async function SafetyPage() {
       supabase.from("checklist_template_questions").select("template_id").eq("org_id", ctx.organisation.id),
       supabase
         .from("checklist_submissions")
-        .select("id, submitted_at, checklist_templates(name), jobs(reference_number), profiles(display_name)")
+        .select("id, submitted_at, checklist_templates(name), jobs(reference_number), fleet_assets(name, registration_number), profiles(display_name)")
         .eq("org_id", ctx.organisation.id)
         .order("submitted_at", { ascending: false })
         .limit(15),
       supabase
         .from("checklist_actions")
-        .select("id, description, status, job_id, created_at, jobs(reference_number)")
+        .select("id, description, status, job_id, asset_id, created_at, jobs(reference_number), fleet_assets(name)")
         .eq("org_id", ctx.organisation.id)
         .order("created_at", { ascending: false }),
       supabase
@@ -59,7 +59,7 @@ export default async function SafetyPage() {
       <div>
         <h1 className="text-xl font-semibold text-slate-900">Health &amp; Safety</h1>
         <p className="text-sm text-slate-500">
-          Checklists, failed items and incident/near-miss reports for every {labels.job.toLowerCase()}.
+          Checklists, failed items and incident/near-miss reports for every {labels.job.toLowerCase()}, vehicle and piece of equipment.
         </p>
       </div>
 
@@ -71,11 +71,16 @@ export default async function SafetyPage() {
               <div key={a.id} className="rounded-lg border border-red-200 bg-white p-3 text-sm">
                 <div className="flex items-center justify-between">
                   <p className="font-medium text-slate-800">{a.description}</p>
-                  <Link href={`/manager/jobs/${a.job_id}`} className="text-xs font-medium text-blue-700 hover:underline">
-                    {(a.jobs as unknown as { reference_number: string } | null)?.reference_number ?? "View job"}
+                  <Link
+                    href={a.job_id ? `/manager/jobs/${a.job_id}` : `/manager/fleet/${a.asset_id}`}
+                    className="text-xs font-medium text-blue-700 hover:underline"
+                  >
+                    {a.job_id
+                      ? (a.jobs as unknown as { reference_number: string } | null)?.reference_number ?? "View job"
+                      : (a.fleet_assets as unknown as { name: string } | null)?.name ?? "View vehicle"}
                   </Link>
                 </div>
-                <form action={resolveChecklistAction.bind(null, a.id, a.job_id)} className="mt-2 flex items-center gap-2">
+                <form action={resolveChecklistAction.bind(null, a.id)} className="mt-2 flex items-center gap-2">
                   <input name="resolution_note" placeholder="How was this fixed? (optional)" className="flex-1 rounded-md border border-slate-300 px-2 py-1 text-xs" />
                   <button type="submit" className="text-xs font-medium text-emerald-700 hover:underline">
                     Mark resolved
@@ -134,8 +139,10 @@ export default async function SafetyPage() {
                     {(s.checklist_templates as unknown as { name: string } | null)?.name ?? "—"}
                   </p>
                   <p className="text-xs text-slate-400">
-                    {(s.jobs as unknown as { reference_number: string } | null)?.reference_number ?? "—"} ·{" "}
-                    {(s.profiles as unknown as { display_name: string } | null)?.display_name ?? "—"} ·{" "}
+                    {(s.jobs as unknown as { reference_number: string } | null)?.reference_number ??
+                      (s.fleet_assets as unknown as { name: string } | null)?.name ??
+                      "—"}{" "}
+                    · {(s.profiles as unknown as { display_name: string } | null)?.display_name ?? "—"} ·{" "}
                     {new Date(s.submitted_at).toLocaleString("en-GB")}
                   </p>
                 </div>
