@@ -11,7 +11,7 @@ export default async function AdminLoginPage({
     <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
       <div className="w-full max-w-sm space-y-6">
         <div className="text-center">
-          <h1 className="text-xl font-semibold text-slate-900">JobTrack demo admin</h1>
+          <h1 className="text-xl font-semibold text-slate-900">Solace demo admin</h1>
           <p className="mt-1 text-sm text-slate-500">For switching the demo between industry templates</p>
         </div>
 

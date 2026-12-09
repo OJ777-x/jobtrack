@@ -14,13 +14,13 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "JobTrack",
+  title: "Solace",
   description: "Job tracking software for small UK businesses.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "JobTrack",
+    title: "Solace",
   },
   icons: {
     icon: "/icons/icon-192.png",

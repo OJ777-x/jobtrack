@@ -1,4 +1,4 @@
-// Minimal service worker — just enough for browsers to treat JobTrack as an
+// Minimal service worker — just enough for browsers to treat Solace as an
 // installable app. It doesn't cache anything (every request goes to the
 // network as normal); offline support isn't a goal for this demo.
 self.addEventListener("install", () => {

@@ -1,6 +1,6 @@
 {
-  "name": "JobTrack",
-  "short_name": "JobTrack",
+  "name": "Solace",
+  "short_name": "Solace",
   "description": "Job tracking for small UK businesses.",
   "start_url": "/",
   "scope": "/",
